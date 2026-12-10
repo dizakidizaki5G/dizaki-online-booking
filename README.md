@@ -20,3 +20,10 @@ Native passenger bus-booking app. 100% Compose, no WebView.
 ## Simulated
 Payments (numbers ending in 0 fail), OTP (123456), bus tracking, support and refunds.
 Needed for production: auth + database, real-time seat availability, mobile-money gateway, SMS/email, GPS, admin dashboard.
+
+## Permissions
+Declared: INTERNET, ACCESS_NETWORK_STATE (for the future backend), POST_NOTIFICATIONS (asked at launch on Android 13+), VIBRATE.
+The app does not call any server yet.
+
+## Shared ticket
+`ui/TicketFormat.kt` builds the plain-text e-ticket (title, booking reference, passenger, journey, fare, important information, QR line). Edit the text there.

@@ -18,7 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -144,46 +148,108 @@ fun DetailsScreen(vm: AppViewModel, back: () -> Unit, next: () -> Unit) {
 
 @Composable
 private fun SeatBtn(id: String, st: Int, modifier: Modifier, onClick: () -> Unit) {
+    // st: 0 free, 1 premium, 2 selected, 3 occupied, 4 reserved
     val grey = Color(0xFF9AA3B8)
-    val bg by animateColorAsState(when (st) { 2 -> Navy; 3 -> grey; 4 -> Err.copy(0.2f); 1 -> Gold.copy(0.25f); else -> Blue.copy(0.08f) }, label = "seat")
-    val sc by animateFloatAsState(if (st == 2) 1.1f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "z")
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier.aspectRatio(1f).scale(sc).pressable(st != 3, onClick).clip(shape).background(bg)
-            .border(1.5.dp, when (st) { 1 -> Gold; 4 -> Err; 3 -> grey; else -> Blue }, shape),
-        Alignment.Center
-    ) { Text(id, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (st == 2 || st == 3) Color.White else MaterialTheme.colorScheme.onSurface) }
+    val back by animateColorAsState(when (st) { 2 -> Navy; 3 -> grey; 4 -> Err.copy(0.4f); 1 -> Gold.copy(0.7f); else -> Blue.copy(0.28f) }, tween(250), label = "back")
+    val cush by animateColorAsState(when (st) { 2 -> Blue; 3 -> Color(0xFFB9C0D0); 4 -> Err.copy(0.2f); 1 -> Gold.copy(0.35f); else -> Blue.copy(0.12f) }, tween(250), label = "cush")
+    val edge = when (st) { 2 -> Gold; 3 -> grey; 4 -> Err; 1 -> Gold; else -> Blue }
+    val sc by animateFloatAsState(if (st == 2) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "z")
+    Box(modifier.aspectRatio(0.92f).scale(sc).pressable(st != 3, onClick), Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val arm = edge.copy(0.55f)
+            drawRoundRect(arm, Offset(0f, h * 0.36f), Size(w * 0.14f, h * 0.5f), CornerRadius(w * 0.07f))
+            drawRoundRect(arm, Offset(w * 0.86f, h * 0.36f), Size(w * 0.14f, h * 0.5f), CornerRadius(w * 0.07f))
+            drawRoundRect(cush, Offset(w * 0.12f, h * 0.5f), Size(w * 0.76f, h * 0.5f), CornerRadius(w * 0.16f))
+            drawRoundRect(edge, Offset(w * 0.12f, h * 0.5f), Size(w * 0.76f, h * 0.5f), CornerRadius(w * 0.16f), style = Stroke(w * 0.035f))
+            drawRoundRect(back, Offset(w * 0.1f, 0f), Size(w * 0.8f, h * 0.56f), CornerRadius(w * 0.2f))
+            drawRoundRect(edge, Offset(w * 0.1f, 0f), Size(w * 0.8f, h * 0.56f), CornerRadius(w * 0.2f), style = Stroke(w * 0.035f))
+            drawRoundRect(Color.White.copy(if (st == 3) 0.25f else 0.45f), Offset(w * 0.3f, h * 0.05f), Size(w * 0.4f, h * 0.09f), CornerRadius(w * 0.05f))
+        }
+        Text(
+            if (st == 3) "✕" else id, Modifier.offset(y = (-2).dp), fontSize = 10.sp, fontWeight = FontWeight.Bold,
+            color = if (st == 2 || st == 3) Color.White else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun Legend(label: String, fill: Color, edge: Color) {
+    Row(Modifier.padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(fill).border(1.5.dp, edge, RoundedCornerShape(4.dp)))
+        Spacer(Modifier.width(6.dp))
+        Text(label, fontSize = 11.sp, color = muted())
+    }
 }
 
 @Composable
 fun SeatsScreen(vm: AppViewModel, back: () -> Unit, next: () -> Unit) {
     val occ = Data.occupied(vm.bus, vm.date)
     val t = vm.totals
+    val total by animateIntAsState(t.base, tween(400), label = "tot")
+    val prog by animateFloatAsState(vm.seats.size / vm.pax.toFloat(), tween(400), label = "prog")
+    val haptic = LocalHapticFeedback.current
+    val frame = RoundedCornerShape(44.dp, 44.dp, 20.dp, 20.dp)
     Page("Choose seats", back) {
-        Text("Select ${vm.pax} seat${if (vm.pax > 1) "s" else ""}. Front of the bus is at the top.", color = muted(), fontSize = 13.sp)
-        Spacer(Modifier.height(10.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp, 36.dp, 16.dp, 16.dp)).border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(36.dp, 36.dp, 16.dp, 16.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp)) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("▲ Front", color = muted(), fontSize = 12.sp); Text("Driver", color = muted(), fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(vm.bus.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("${vm.seats.size} of ${vm.pax} seat${if (vm.pax > 1) "s" else ""} selected", color = muted(), fontSize = 12.sp)
             }
-            for (r in 1..10) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf("A", "B", "-", "C", "D").forEach { c ->
-                    if (c == "-") Spacer(Modifier.weight(0.7f))
-                    else {
-                        val id = "$r$c"
-                        val st = when { id in occ -> 3; id == "9D" -> 4; id in vm.seats -> 2; r <= 2 -> 1; else -> 0 }
-                        SeatBtn(id, st, Modifier.weight(1f).padding(3.dp)) { vm.toggleSeat(id) }
+            LinearProgressIndicator({ prog }, Modifier.width(90.dp).height(8.dp).clip(CircleShape), color = Gold, trackColor = MaterialTheme.colorScheme.outline)
+        }
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth().clip(frame).background(MaterialTheme.colorScheme.surface).border(3.dp, Blue.copy(0.35f), frame)) {
+            Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Navy, Color(0xFF17399A)))).padding(22.dp, 14.dp)) {
+                Text("▲ FRONT", Modifier.align(Alignment.CenterStart), color = Color.White.copy(0.85f), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Driver", color = Color.White.copy(0.75f), fontSize = 11.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Canvas(Modifier.size(26.dp)) {
+                        val c = center
+                        val r = size.minDimension / 2 - 3f
+                        drawCircle(Gold, r, c, style = Stroke(5f))
+                        drawLine(Gold, Offset(c.x - r, c.y), Offset(c.x + r, c.y), 5f)
+                        drawLine(Gold, c, Offset(c.x, c.y + r), 5f)
                     }
                 }
             }
+            Column(Modifier.padding(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                    listOf("A", "B", "", "C", "D").forEach { c ->
+                        Text(c, Modifier.weight(if (c.isEmpty()) 0.7f else 1f), textAlign = TextAlign.Center, color = muted(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                for (r in 1..10) Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listOf("A", "B", "-", "C", "D").forEach { c ->
+                        if (c == "-") Box(Modifier.weight(0.7f), Alignment.Center) { Text("$r", fontSize = 10.sp, color = muted()) }
+                        else {
+                            val id = "$r$c"
+                            val st = when { id in occ -> 3; id == "9D" -> 4; id in vm.seats -> 2; r <= 2 -> 1; else -> 0 }
+                            SeatBtn(id, st, Modifier.weight(1f).padding(3.dp)) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.toggleSeat(id)
+                            }
+                        }
+                    }
+                }
+                Text("REAR", Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Center, color = muted(), fontSize = 10.sp, letterSpacing = 2.sp)
+            }
         }
-        Row(Modifier.padding(vertical = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tag("Available"); Tag("Selected", Navy, Color.White); Tag("Occupied", Color(0xFF9AA3B8), Color.White); GoldTag("Premium +TZS 5,000"); ErrTag("Reserved")
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            Legend("Available", Blue.copy(0.28f), Blue); Legend("Selected", Navy, Gold); Legend("Occupied", Color(0xFF9AA3B8), Color(0xFF9AA3B8))
+            Legend("Premium +TZS 5,000", Gold.copy(0.7f), Gold); Legend("Reserved", Err.copy(0.4f), Err)
         }
+        Spacer(Modifier.height(8.dp))
         DCard {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Seats: ${vm.seats.joinToString(", ").ifEmpty { "none" }}", fontWeight = FontWeight.SemiBold)
-                Text(Data.tzs(t.base), fontWeight = FontWeight.ExtraBold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (vm.seats.isEmpty()) Text("No seats yet", color = muted(), fontSize = 13.sp)
+                    vm.seats.forEach { Tag(it, Navy, Gold) }
+                }
+                Text(Data.tzs(total), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
             }
         }
         DButton("Confirm seats") { if (vm.seats.size != vm.pax) vm.say("Select exactly ${vm.pax} seat(s)") else next() }
@@ -405,16 +471,12 @@ fun TicketScreen(vm: AppViewModel, back: () -> Unit, home: () -> Unit) {
                     Text("Ticket ${t.ref.replace("DZK", "TKT")}", color = muted(), fontSize = 11.sp)
                     Text("Paid ${Data.tzs(t.paid)}", color = muted(), fontSize = 11.sp)
                 }
-                Qr("DIZAKI|${t.ref}|${t.date}|${t.seats.joinToString(",")}")
+                Qr(qrPayload(t))
             }
         }
         Spacer(Modifier.height(8.dp))
         DButton("Share ticket") {
-            val i = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, "Dizaki Express ${t.ref}: ${t.from} to ${t.to}, ${t.date}, seat ${t.seats.joinToString(",")}")
-            }
-            ctx.startActivity(Intent.createChooser(i, "Share ticket"))
+            shareTicket(ctx, t)
         }
         DButton("Save ticket", kind = BK.Ghost) { vm.say("Ticket saved in My Trips") }
         DButton("Back to home", kind = BK.Gold) { home() }

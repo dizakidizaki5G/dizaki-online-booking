@@ -14,7 +14,8 @@ data class Notif(val id: Long, val title: String, val msg: String, val read: Boo
 data class Trip(
     val ref: String, val tx: String, val at: String, val from: String, val to: String, val date: String,
     val busId: Int, val seats: List<String>, val paxs: List<Pax>, val board: String, val drop: String,
-    val paid: Int, val status: String, val refund: Int = 0, val resched: Boolean = false
+    val paid: Int, val status: String, val refund: Int = 0, val resched: Boolean = false,
+    val pay: String = "Mobile money (M-Pesa)"
 ) {
     val bus: Bus get() = Data.bus(busId)
 }
@@ -53,6 +54,7 @@ object Data {
 
     fun price(b: Bus, from: String, to: String): Int = ((hrs(from, to) * 4500 * b.f / 500).roundToInt()) * 500
     fun clock(h: Double): String = String.format(Locale.US, "%02d:%02d", h.toInt() % 24, ((h % 1) * 60).toInt())
+    fun tsh(n: Int): String = "TSh " + String.format(Locale.US, "%,d", n)
     fun tzs(n: Int): String = "TZS " + String.format(Locale.US, "%,d", n)
 
     /** Deterministic fake seat occupancy so the same bus/date always looks the same. */
@@ -86,7 +88,7 @@ private fun JSONArray.strings(): List<String> = (0 until length()).map { getStri
 private fun Trip.toJson(): JSONObject = JSONObject().put("ref", ref).put("tx", tx).put("at", at).put("from", from)
     .put("to", to).put("date", date).put("busId", busId).put("seats", JSONArray(seats))
     .put("paxs", JSONArray(paxs.map { JSONObject().put("n", it.name).put("p", it.phone).put("e", it.email) }))
-    .put("board", board).put("drop", drop).put("paid", paid).put("status", status).put("refund", refund).put("resched", resched)
+    .put("board", board).put("drop", drop).put("paid", paid).put("status", status).put("refund", refund).put("resched", resched).put("pay", pay)
 
 private fun JSONObject.toTrip(): Trip {
     val pa = getJSONArray("paxs")
@@ -94,7 +96,7 @@ private fun JSONObject.toTrip(): Trip {
         getString("ref"), getString("tx"), getString("at"), getString("from"), getString("to"), getString("date"),
         getInt("busId"), getJSONArray("seats").strings(),
         (0 until pa.length()).map { i -> val o = pa.getJSONObject(i); Pax(o.getString("n"), o.getString("p"), o.optString("e")) },
-        getString("board"), getString("drop"), getInt("paid"), getString("status"), optInt("refund"), optBoolean("resched")
+        getString("board"), getString("drop"), getInt("paid"), getString("status"), optInt("refund"), optBoolean("resched"), optString("pay", "Mobile money (M-Pesa)")
     )
 }
 

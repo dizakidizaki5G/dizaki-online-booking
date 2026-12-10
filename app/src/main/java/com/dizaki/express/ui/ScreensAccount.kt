@@ -98,8 +98,7 @@ fun TripScreen(vm: AppViewModel, back: () -> Unit, ticket: () -> Unit, track: ()
             DButton("Cancel booking", kind = BK.Red) { if (vm.hoursLeft(t) < 2) vm.say("Cancellation closes 2 hours before departure") else cancel = true }
         }
         DButton("Share booking", kind = BK.Ghost) {
-            val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "Dizaki Express ${t.ref}: ${t.from} to ${t.to}, ${t.date}") }
-            ctx.startActivity(Intent.createChooser(i, "Share booking"))
+            shareTicket(ctx, t)
         }
         DButton("Contact support", kind = BK.Ghost) { support() }
     }

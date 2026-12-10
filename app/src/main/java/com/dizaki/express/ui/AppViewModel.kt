@@ -51,6 +51,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var payState by mutableStateOf("idle")
     var curRef by mutableStateOf("")
     private var pending: User? = null
+    private var payNet = "M-Pesa"
 
     val bus: Bus get() = Data.bus(busId)
     val cur: Trip? get() = trips.firstOrNull { it.ref == curRef }
@@ -146,6 +147,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val p = phone.replace(" ", "")
         if (net != "Card" && net != "Bank" && !PHONE.matches(p)) { say("Enter a valid mobile number"); return }
         if (payState == "processing") return
+        payNet = net
         payState = "processing"
         viewModelScope.launch {
             delay(2800)
@@ -160,7 +162,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ref = "DZK-" + UUID.randomUUID().toString().take(6).uppercase()
         val now = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         trips.add(0, Trip(ref, "SIM" + System.currentTimeMillis().toString().takeLast(8), now, from, to, date, busId,
-            seats.toList(), paxs.toList(), board, drop, t.total, "Upcoming"))
+            seats.toList(), paxs.toList(), board, drop, t.total, "Upcoming",
+            pay = when (payNet) { "Bank" -> "Bank payment"; "Card" -> "Card payment"; else -> "Mobile money ($payNet)" }))
         pts += t.total / 1000
         addNotif("Payment confirmed", Data.tzs(t.total) + " received (simulated) for " + ref)
         addNotif("Booking confirmed", "$from to $to on $date")
