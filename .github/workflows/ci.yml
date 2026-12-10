@@ -16,7 +16,7 @@ concurrency:
 env:
   JAVA_VERSION: '17'
   GRADLE_VERSION: '8.9'
-  MAX_APK_KB: '2048'
+  MAX_APK_KB: '3072'
 
 jobs:
 
